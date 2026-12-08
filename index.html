@@ -2726,7 +2726,12 @@ function oblikujPitanjeIZadatak(zadatak) {
             infoObjasnjenje = `Pronađi zadanu vrijednost (<span class="highlight-blue">${pt.y}</span>) na y-osi, povuci vodoravnu liniju do grafa, te se od te točke spusti okomito na vremensku (x) os. Tamo je točan odgovor: <span class="highlight-red">${pt.t}. sekunda</span>.`;
             zadatak.pomocData = { tip: 'ocitavanje', xVal: pt.t, yVal: pt.y, reverse: true };
         } else {
-            const faza = faze[Math.floor(Math.random() * 2)];
+            // Tražena točka mora ležati u unutrašnjosti faze: za fazu od 1 s floor midpointa
+            // padne točno na rub susjednih faza, gdje se vrijednost grafa (v/t+jednoliko, a/t)
+            // skače, pa bi odgovor bio dvosmislen. Jedna faza može imati trajanje 1 s (bazen
+            // trajanja sadrži jednu jedinicu), pa lista kandidata nikad nije prazna.
+            const kandidatiFaza = faze.slice(0, 2).filter(f => (f.t1 - f.t0) >= 2);
+            const faza = kandidatiFaza[Math.floor(Math.random() * kandidatiFaza.length)];
             const tCilj = Math.floor((faza.t0 + faza.t1) / 2);
             const yCilj = getYAtT(faze, tCilj);
             svgs.push('dir1');
@@ -3028,7 +3033,10 @@ function oblikujPitanjeIZadatak(zadatak) {
     
     else if (tezina === 4) {
         // RAČUNANJE NAGIBA
-        const fIndeks = Math.floor(Math.random() * 3);
+        // Isti razlog kao kod tezine 1: tSredina mora biti unutrašnja točka faze, inače
+        // nagib (brzina kod s/t, akceleracija kod v/t+sva) na rubu nije jednoznačan.
+        const kandidatiIndeksi = [0, 1, 2].filter(i => (faze[i].t1 - faze[i].t0) >= 2);
+        const fIndeks = kandidatiIndeksi[Math.floor(Math.random() * kandidatiIndeksi.length)];
         const faza = faze[fIndeks];
         const tSredina = Math.floor((faza.t0 + faza.t1) / 2);
         let dy = faza.y1 - faza.y0; let dt = faza.t1 - faza.t0; 
