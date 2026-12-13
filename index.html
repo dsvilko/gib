@@ -3463,26 +3463,25 @@ function oblikujPitanjeIZadatak(zadatak) {
         const zagradiNeg = (v) => v < 0 ? `(${v})` : `${v}`;
         const vSrednjeHtml = `<span style="text-decoration:overline"><i>v</i></span>`;
         if (vrstaGrafa === 's/t' && ciljniTip === 'v/t') {
-            svgs = ['jednoliko'];
-            if (S === 'x') svgs.push('smjer');
-            infoObjasnjenje = `<b>Kako razmišljamo:</b> brzina je nagib linije u <span class='x-t'>s–t</span> grafu.
-            <p><span class='redni-broj'>1.</span> <b>Promjena položaja i proteklo vrijeme</b> u ${fIdx + 1}. dijelu:<br>&ensp;&emsp;<span class="dy">Δ<i>s</i></span> = <i>s</i>₂ − <i>s</i>₁ = ${f.y1} − ${zagradiNeg(f.y0)} = <b>${f.y1 - f.y0} m</b><br>&ensp;&emsp;<span class="dx">Δ<i>t</i></span> = <i>t</i>₂ − <i>t</i>₁ = ${f.t1} − ${f.t0} = <b>${dt} s</b></p>
-            <p><span class='redni-broj'>2.</span> <b>Brzina</b> je nagib, tj. omjer promjene položaja i proteklog vremena:<br>&ensp;&emsp;<i>v</i> = <span class="dy">Δ<i>s</i></span> / <span class="dx">Δ<i>t</i></span><br>&ensp;&emsp;= <span class="dy">${f.y1 - f.y0} m</span> / <span class="dx">${dt} s</span> = <b>${k.v0} m/s</b></p>
-            <p><b>Zaključak:</b> brzina je stalna, pa je taj dio u <span class='x-t'>v–t</span> grafu vodoravan na visini <i>v</i> = ${seg.y0} m/s.</p>`;
+            svgs = ['u-desno'];
+            //if (S === 'x') svgs.push('smjer');
+            infoObjasnjenje = `<b>Kako razmišljamo:</b> kada iz <span class='x-t'>s–t</span> grafa želimo prijeći na <span class='x-t'>v–t</span> graf, računamo nagibe. Brzina je nagib linije u <span class='x-t'>s–t</span> grafu. Kosa linija (stalan nagib) tako će postati vodoravna linija u <span class='x-t'>v–t</span> grafu (stalan iznos brzine).
+            <p><b>Najprije odredimo pomak i proteklo vrijeme, </b> u ${fIdx + 1}. dijelu:<br>&ensp;&emsp;<span class="dy">Δ<i>s</i></span> = <i>s</i>₂ − <i>s</i>₁ = ${f.y1} − ${zagradiNeg(f.y0)} = <b>${f.y1 - f.y0} m</b><br>&ensp;&emsp;<span class="dx">Δ<i>t</i></span> = <i>t</i>₂ − <i>t</i>₁ = ${f.t1} − ${f.t0} = <b>${dt} s</b></p>
+            <p><b>Brzina</b> je nagib, tj. omjer promjene položaja i proteklog vremena:<br>&ensp;&emsp;<i>v</i> = <span class="dy">Δ<i>s</i></span> / <span class="dx">Δ<i>t</i></span><br>&ensp;&emsp;= <span class="dy">${f.y1 - f.y0} m</span> / <span class="dx">${dt} s</span> = <b>${k.v0} m/s</b></p>
+            <p><b>Zaključak:</b> brzina je stalna, trebam docrtati vodoravnu liniju u <span class='x-t'>v–t</span> grafu na visini <i>v</i> = ${seg.y0} m/s.</p>`;
         } else if (vrstaGrafa === 'v/t' && ciljniTip === 's/t') {
-            svgs = ['jednoliko'];
-            if (f.y0 !== 0) svgs.push('pov');
-            if (S === 'x') svgs.push('smjer');
+            svgs = ['u-lijevo'];
+            //if (f.y0 !== 0) svgs.push('pov');
+            //if (S === 'x') svgs.push('smjer');
             if (f.y0 === 0) {
                 // Specijalni slučaj (mirovanje): bez površine i računa - tijelo
                 // jednostavno nastavlja mirovati na istom položaju.
                 infoObjasnjenje = `<b>Kako razmišljamo:</b> brzina je u ${fIdx + 1}. dijelu stalno jednaka nuli (<i>v</i> = 0 m/s), dakle tijelo u tom dijelu <b>miruje</b>.
             <p>Zato se njegov položaj ne mijenja: u <span class='x-t'>s–t</span> grafu jednostavno nastavlja mirovati na položaju <i>s</i>₁ = ${k.s0} m na kojem je završio prethodni dio.</p>`;
             } else {
-            infoObjasnjenje = `<b>Kako razmišljamo:</b> pomak u <span class='x-t'>v–t</span> grafu najlakše dobivamo iz <b>površine između linije i x-osi</b> u promatranom dijelu. Kod stalne brzine to je pravokutnik čija je visina brzina, a širina proteklo vrijeme (ta je površina obojana na izvornom <span class="x-t">v–t</span> grafu - vidi je kad se nakon provjere vratiš na izvorni prikaz).
-            <p><span class='redni-broj'>1.</span> <b>Brzina</b> u ${fIdx + 1}. dijelu je stalna i iznosi <b><i>v</i> = ${f.y0} m/s</b>.</p>
-            <p><span class='redni-broj'>2.</span> <b>Promjena položaja</b> u tom dijelu jednaka je toj površini pravokutnika:<br>&ensp;&emsp;<span class="dy">Δ<i>s</i></span> = <i>v</i> · Δ<i>t</i><br>&ensp;&emsp;= ${f.y0} · ${dt} = <b>${seg.y1 - seg.y0} m</b>${f.y0 < 0 ? '<br>Pravokutnik je ispod x-osi (brzina je negativna), pa je i Δ<i>s</i> negativan.' : ''}</p>
-            <p><span class='redni-broj'>3.</span> <b>Početak i kraj odsječka:</b> počinje ondje gdje je prethodni dio završio, <i>s</i>₁ = ${k.s0} m, a završava na <i>s</i>₂ = <i>s</i>₁ + Δ<i>s</i> = ${k.s0} + ${zagradiNeg(seg.y1 - seg.y0)} = <b>${k.s1} m</b>.</p>
+            infoObjasnjenje = `<b>Kako razmišljamo:</b> pomak u <span class='x-t'>v–t</span> grafu najlakše dobivamo iz <b>površine između linije i x-osi</b> u promatranom dijelu (obojano na izvornom grafu). Kod stalne brzine to je pravokutnik čija je visina brzina, a širina proteklo vrijeme. Tu površinu, a time i pomak, možemo lako izračunati:
+            <p>&ensp;&emsp;<span class="dy">Δ<i>s</i></span> = <i>v</i> · Δ<i>t</i> = ${f.y0} · ${dt} = <b>${seg.y1 - seg.y0} m</b>${f.y0 < 0 ? '<br>Pravokutnik je ispod x-osi (brzina je negativna), pa je i Δ<i>s</i> negativan.' : ''}</p>
+            <p>Kako je tijelo na početku tog dijela gibanja bilo na <b>${k.s0} m</b>, konačni je položaj na<br>&ensp;&emsp;<i>s</i>₂ = <i>s</i>₁ + Δ<i>s</i> = ${k.s0} + ${zagradiNeg(seg.y1 - seg.y0)} = <b>${k.s1} m</b>.</p>
             `;
             }
         } else if (vrstaGrafa === 'v/t' && ciljniTip === 'a/t') {
@@ -4231,6 +4230,87 @@ const minimalnaOsPlugin = {
 };
 
 
+// Zajednička Δ strelica (težina 2 'nagib_ili_delta'/'sve_delte' i težina 7 ciljni graf):
+// debela strelica (8px, glava 20px/±30°), uz vertikalnu strelicu rotirani natpis
+// (Δ... = ...), a s vrijednosti={pocetna,krajnja} i diskovi s početnom/krajnjom
+// vrijednosti lijevo od vertikalne strelice (ispod vodoravne).
+function crtajDeltaStrelicu(ctx, x1, y1, x2, y2, boja, dijeloviTeksta = null, vrijednosti = null) {
+    const DISK_OFFSET = 18;   // udaljenost diska od linije strelice (px)
+    const DISK_RADIUS = 12;   // polumjer diska (px)
+    if(x1 !== x2 || y1 !== y2) {
+        ctx.beginPath();
+        let y2short = y2 === y1 ? y2 : y2 > y1 ? y2 - 10 : y2 + 10;
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2-(y1 === y2 ? 10 : 0), y2short);
+        ctx.strokeStyle = boja;
+        ctx.lineWidth = 8;
+        ctx.stroke();
+        const kut = Math.atan2(y2 - y1, x2 - x1);
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - 20 * Math.cos(kut - Math.PI / 6), y2 - 20 * Math.sin(kut - Math.PI / 6));
+        ctx.lineTo(x2 - 20 * Math.cos(kut + Math.PI / 6), y2 - 20 * Math.sin(kut + Math.PI / 6));
+        ctx.fillStyle = boja;
+        ctx.fill();
+    }
+
+    const jeVertikalno = (Math.abs(x2 - x1) < Math.abs(y2 - y1)) || (y1 === y2 && x1 === x2);
+
+    if (dijeloviTeksta) {
+        ctx.fillStyle = boja;
+        const midX = (x1 + x2) / 2;
+        const midY = (y1 + y2) / 2;
+        ctx.save();
+        ctx.translate(midX, midY);
+        const outlineColor = DM ? '#000000' : '#ffffff';
+        if (jeVertikalno) {
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillStyle = outlineColor;
+            for(let i=-1; i<=1; i++) { for (let j=-1; j<=1; j++) {
+                nacrtajDijeloveTeksta(ctx, dijeloviTeksta, 0-i, 20-j, 'bold 15px sans-serif', 'center'); }}
+            ctx.fillStyle = boja;
+            nacrtajDijeloveTeksta(ctx, dijeloviTeksta, 0, 20, 'bold 15px sans-serif', 'center');
+        } else {
+            ctx.fillStyle = outlineColor;
+            for(let i=-1; i<=1; i++) { for (let j=-1; j<=1; j++) {
+                nacrtajDijeloveTeksta(ctx, dijeloviTeksta, 0-i, -10-j, 'bold 15px sans-serif', 'center'); }}
+            ctx.fillStyle = boja;
+            nacrtajDijeloveTeksta(ctx, dijeloviTeksta, 0, -10, 'bold 15px sans-serif', 'center');
+        }
+        ctx.restore();
+    }
+
+    if (vrijednosti) {
+        const { pocetna, krajnja } = vrijednosti;
+        let pocX, pocY, krajX, krajY;
+
+        if (jeVertikalno) {
+            // vertikalna strelica -> diskovi lijevo od nje
+            pocX = x1 - DISK_OFFSET; pocY = y1;
+            krajX = x2 - DISK_OFFSET; krajY = y2;
+        } else {
+            // horizontalna strelica -> diskovi ispod nje
+            pocX = x1; pocY = y1 + DISK_OFFSET;
+            krajX = x2; krajY = y2 + DISK_OFFSET;
+        }
+
+        const disk = (x, y, tekst) => {
+            ctx.beginPath();
+            ctx.setLineDash([]);
+            ctx.arc(x, y, DISK_RADIUS, 0, Math.PI * 2);
+            ctx.fillStyle = boja;
+            ctx.fill();
+            ctx.font = 'bold 12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = 'white';
+            ctx.fillText(tekst, x, y);
+        };
+        disk(pocX, pocY, pocetna);
+        disk(krajX, krajY, krajnja);
+    }
+}
+
 // --- CHART.JS PLUGIN: VIZUALNA POJAŠNJENJA ---
 const vizualniAsistentPlugin = {
     id: 'vizualniAsistent',
@@ -4256,68 +4336,7 @@ const vizualniAsistentPlugin = {
         const DISK_RADIUS = 12;   // polumjer diska (px)
 
         function crtajStrelicu(x1, y1, x2, y2, boja, dijeloviTeksta = null, vrijednosti = null) {
-            if(x1 !== x2 || y1 !== y2) {
-                ctx.beginPath();
-                let y2short = y2 === y1 ? y2 : y2 > y1 ? y2 - 10 : y2 + 10;
-                ctx.moveTo(x1, y1);
-                ctx.lineTo(x2-(y1 === y2 ? 10 : 0), y2short);
-                ctx.strokeStyle = boja;
-                ctx.lineWidth = 8;
-                ctx.stroke();
-                const kut = Math.atan2(y2 - y1, x2 - x1);
-                ctx.beginPath();
-                ctx.moveTo(x2, y2);
-                ctx.lineTo(x2 - 20 * Math.cos(kut - Math.PI / 6), y2 - 20 * Math.sin(kut - Math.PI / 6));
-                ctx.lineTo(x2 - 20 * Math.cos(kut + Math.PI / 6), y2 - 20 * Math.sin(kut + Math.PI / 6));
-                ctx.fillStyle = boja;
-                ctx.fill();
-            }
-
-            const jeVertikalno = (Math.abs(x2 - x1) < Math.abs(y2 - y1)) || (y1 === y2 && x1 === x2);
-
-            if (dijeloviTeksta) {
-                ctx.fillStyle = boja;
-                const midX = (x1 + x2) / 2;
-                const midY = (y1 + y2) / 2;
-                ctx.save();
-                ctx.translate(midX, midY);
-                const outlineColor = DM ? '#000000' : '#ffffff';
-                if (jeVertikalno) {
-                    ctx.rotate(-Math.PI / 2);
-                    ctx.fillStyle = outlineColor;
-                    for(let i=-1; i<=1; i++) { for (let j=-1; j<=1; j++) {
-                        nacrtajDijeloveTeksta(ctx, dijeloviTeksta, 0-i, 20-j, 'bold 15px sans-serif', 'center'); }}
-                    ctx.fillStyle = boja;
-                    nacrtajDijeloveTeksta(ctx, dijeloviTeksta, 0, 20, 'bold 15px sans-serif', 'center');
-                } else {
-                    ctx.fillStyle = outlineColor;
-                    for(let i=-1; i<=1; i++) { for (let j=-1; j<=1; j++) {
-                        nacrtajDijeloveTeksta(ctx, dijeloviTeksta, 0-i, -10-j, 'bold 15px sans-serif', 'center'); }}
-                    ctx.fillStyle = boja;
-                    nacrtajDijeloveTeksta(ctx, dijeloviTeksta, 0, -10, 'bold 15px sans-serif', 'center');
-                }
-                ctx.restore();
-            }
-
-            if (vrijednosti) {
-                const { pocetna, krajnja } = vrijednosti;
-                let pocX, pocY, krajX, krajY;
-
-                if (jeVertikalno) {
-                    // vertikalna strelica -> diskovi lijevo od nje
-                    pocX = x1 - DISK_OFFSET; pocY = y1;
-                    krajX = x2 - DISK_OFFSET; krajY = y2;
-                } else {
-                    // horizontalna strelica -> diskovi ispod nje
-                    pocX = x1; pocY = y1 + DISK_OFFSET;
-                    krajX = x2; krajY = y2 + DISK_OFFSET;
-                }
-
-                crtajDiskSVrijednosti(pocX, pocY, boja, '');
-                crtajDiskSVrijednosti(krajX, krajY, boja, '');
-                dopisiYVrijednost(pocX, pocY, 'white', pocetna);
-                dopisiYVrijednost(krajX, krajY, 'white', krajnja);
-            }
+            crtajDeltaStrelicu(ctx, x1, y1, x2, y2, boja, dijeloviTeksta, vrijednosti);
         }
 
         function crtajDiskSVrijednosti(x, y, boja, vrijednost) {
@@ -4851,46 +4870,36 @@ const crtanjePlugin = {
             }
         }
 
-        // Nakon odgovora pokaži i točan odsječak (isprekidano zeleno)
+        // Nakon odgovora pokaži i točan odsječak (puna zelena linija)
         if (danOdgovor && seg) {
-            segLine({ x: seg.t0, y: seg.y0 }, { x: seg.t1, y: seg.y1 }, cssVar('--success'), 5, true);
+            segLine({ x: seg.t0, y: seg.y0 }, { x: seg.t1, y: seg.y1 }, cssVar('--success'), 5, false);
             if (crtanjeTocno === false) {
                 dot({ x: seg.t0, y: seg.y0 }, cssVar('--success'));
                 dot({ x: seg.t1, y: seg.y1 }, cssVar('--success'));
             }
             // Integralni prijelazi (v/t->s/t, a/t->v/t): Δ ciljne veličine na
-            // ciljnom grafu = površina ispod izvornog grafa - pokaži je istim
-            // vizualnim jezikom kao Δ strelice na izvornom grafu (crveno):
-            // isprekidani vodič na početnoj razini zatvara pravokutni trokut
-            // s točnim odsječkom, a debela strelica na desnom rubu je Δy.
+            // ciljnom grafu = površina ispod izvornog grafa - pokaži istom
+            // vizualizacijom kao težina 2 (Promjene, 'nagib_ili_delta' s
+            // prikaziDy): isprekidani crveni vodiči od osi do razina
+            // početka/kraja točnog odsječka te zajednička Δ strelica
+            // (crtajDeltaStrelicu) na osi, s rotiranim natpisom i diskovima
+            // početne/krajnje vrijednosti. Siva spojnica iz težine 2 se ne
+            // crta: točan odsječak već jest ta spojnica (zeleno gore).
             const jeIntegralniPrijelaz = (z.vrstaGrafa === 'v/t' && z.ciljniTip === 's/t')
                 || (z.vrstaGrafa === 'a/t' && z.ciljniTip === 'v/t');
             if (jeIntegralniPrijelaz && Math.abs(seg.y1 - seg.y0) > 1e-9) {
-                const xD = px(seg.t1), yD0 = py(seg.y0), yD1 = py(seg.y1);
                 const bojaDelta = cssVar('--crvena');
                 ctx.save();
                 ctx.setLineDash([5, 5]); ctx.lineWidth = 2; ctx.strokeStyle = bojaDelta;
-                ctx.beginPath(); ctx.moveTo(px(seg.t0), yD0); ctx.lineTo(xD, yD0); ctx.stroke();
-                ctx.setLineDash([]);
-                ctx.lineWidth = 8;
-                ctx.beginPath(); ctx.moveTo(xD, yD0);
-                ctx.lineTo(xD, yD1 > yD0 ? yD1 - 10 : yD1 + 10); ctx.stroke();
-                const kut = Math.atan2(yD1 - yD0, 0);
-                ctx.beginPath(); ctx.moveTo(xD, yD1);
-                ctx.lineTo(xD - 20 * Math.cos(kut - Math.PI / 6), yD1 - 20 * Math.sin(kut - Math.PI / 6));
-                ctx.lineTo(xD - 20 * Math.cos(kut + Math.PI / 6), yD1 - 20 * Math.sin(kut + Math.PI / 6));
-                ctx.fillStyle = bojaDelta; ctx.fill();
+                ctx.beginPath(); ctx.moveTo(xNula, py(seg.y0)); ctx.lineTo(px(seg.t0), py(seg.y0)); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(xNula, py(seg.y1)); ctx.lineTo(px(seg.t1), py(seg.y1)); ctx.stroke();
                 ctx.restore();
                 const oznakaSlovo = z.ciljniTip === 's/t' ? S : 'v';
                 const mjernaJedi = z.ciljniTip === 's/t' ? 'm' : 'm/s';
                 const dijelovi = [{ t: 'Δ', i: false }, { t: oznakaSlovo, i: true },
                     { t: ` = ${(seg.y1 - seg.y0).toString().replace('-', '–')} ${mjernaJedi}` }];
-                const tekX = xD - 14, tekY = (yD0 + yD1) / 2;
-                ctx.fillStyle = DM ? '#000000' : '#ffffff';
-                for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++)
-                    nacrtajDijeloveTeksta(ctx, dijelovi, tekX - dx, tekY - dy - 2, 'bold 15px sans-serif', 'right');
-                ctx.fillStyle = bojaDelta;
-                nacrtajDijeloveTeksta(ctx, dijelovi, tekX, tekY - 2, 'bold 15px sans-serif', 'right');
+                crtajDeltaStrelicu(ctx, xNula, py(seg.y0), xNula, py(seg.y1), bojaDelta, dijelovi,
+                    { pocetna: seg.y0, krajnja: seg.y1 });
             }
         }
 
