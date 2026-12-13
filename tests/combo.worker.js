@@ -163,11 +163,18 @@ function checkAnswerShape(z) {
 }
 
 function checkTezina7(z, h) {
-    ok(z.nacrtanaFaza === 2, `tezina 7 MVP draws phase 3, got nacrtanaFaza=${z.nacrtanaFaza}`);
+    const jeRijec = z.nacinZadatka7 === 'rijec';
+    ok(z.nacinZadatka7 === 'prijevod' || jeRijec, `tezina 7 bad nacinZadatka7 ${z.nacinZadatka7}`);
+    ok(z.nacrtanaFaza === (jeRijec ? 0 : 2), `tezina 7 ${jeRijec ? 'rijec draws phase 1' : 'MVP draws phase 3'}, got nacrtanaFaza=${z.nacrtanaFaza}`);
     ok(['s/t', 'v/t', 'a/t'].includes(z.ciljniTip), `tezina 7 bad ciljniTip ${z.ciljniTip}`);
     const kanonskiIzvor = (z.vrstaGrafa === 's/t-krivo') ? 's/t' : z.vrstaGrafa;
-    ok(z.ciljniTip !== kanonskiIzvor, `tezina 7 ciljniTip must differ from source (${z.vrstaGrafa} -> ${z.ciljniTip})`);
-    ok(typeof z.tip === 'string' && z.tip.includes('->'), `tezina 7 tip must encode source->target, got ${z.tip}`);
+    if (!jeRijec) {
+        ok(z.ciljniTip !== kanonskiIzvor, `tezina 7 ciljniTip must differ from source (${z.vrstaGrafa} -> ${z.ciljniTip})`);
+        ok(typeof z.tip === 'string' && z.tip.includes('->'), `tezina 7 tip must encode source->target, got ${z.tip}`);
+    } else {
+        ok(typeof z.tip === 'string' && z.tip.startsWith('rijec:'), `tezina 7 rijec tip must start with rijec:, got ${z.tip}`);
+        ok(z.vrstaGrafa !== 's/t-krivo', `tezina 7 rijec must not generate curved source, got ${z.vrstaGrafa}`);
+    }
 
     const f = z.faze[z.nacrtanaFaza];
     const k = f.kinematika;
@@ -185,6 +192,66 @@ function checkTezina7(z, h) {
         ok(Math.abs(k.a) < 1e-9, 'tezina 7 s/t target only allowed for a=0 (straight) phases');
     }
 
+    if (jeRijec) {
+        const op = z.opis;
+        ok(op && typeof op === 'object', 'tezina 7 rijec must store opis');
+        if (op) {
+            ok(op.ciljniTip === z.ciljniTip, `opis ciljniTip ${op.ciljniTip} != ${z.ciljniTip}`);
+            ok(['S1', 'S2', 'S3', 'V1', 'V2', 'V3', 'V4', 'A1', 'A2', 'A3'].includes(op.predlozak), `bad opis predlozak ${op.predlozak}`);
+            ok(op.predlozak[0] === (z.ciljniTip === 's/t' ? 'S' : (z.ciljniTip === 'v/t' ? 'V' : 'A')),
+                `predlozak ${op.predlozak} does not match ciljniTip ${z.ciljniTip}`);
+            ok(approx(op.dt, dt), `opis dt ${op.dt} != phase dt ${dt}`);
+            ok(approx(op.s0, k.s0) && approx(op.v0, k.v0) && approx(op.a, k.a) && approx(op.s1, k.s1),
+                'opis params must match faza kinematika');
+            ok(approx(op.v1, k.v0 + k.a * dt) && approx(op.dx, k.s1 - k.s0) && approx(op.dv, k.a * dt),
+                'opis derived dx/dv/v1 mismatch');
+            if (op.predlozak === 'S1' || op.predlozak === 'S2')
+                ok(Math.abs(k.v0) > 1e-9 && Math.abs(k.a) < 1e-9, `${op.predlozak} requires v!=0,a=0`);
+            if (op.predlozak === 'S3' || op.predlozak === 'V4')
+                ok(Math.abs(k.v0) < 1e-9 && Math.abs(k.a) < 1e-9, `${op.predlozak} requires rest`);
+            if (op.predlozak === 'V4') {
+                // suvišni podatak o položaju: cijeli, različit od 0, unutar prikazanih
+                // y-granica ciljnog grafa (keširane _ciljniYMin/_ciljniYMax na zadatku)
+                ok(Number.isInteger(op.polozajMirovanja) && op.polozajMirovanja !== 0,
+                    `V4 trap position must be nonzero integer, got ${op.polozajMirovanja}`);
+                ok(Number.isInteger(z._ciljniYMin) && Number.isInteger(z._ciljniYMax),
+                    `V4 needs cached displayed y bounds, got ${z._ciljniYMin}..${z._ciljniYMax}`);
+                ok(op.polozajMirovanja >= z._ciljniYMin && op.polozajMirovanja <= z._ciljniYMax,
+                    `V4 trap position ${op.polozajMirovanja} outside displayed y range ${z._ciljniYMin}..${z._ciljniYMax}`);
+                if (h.gib.S === 's')
+                    ok(op.polozajMirovanja >= 0, `V4 trap position must be >=0 in s-mode, got ${op.polozajMirovanja}`);
+                ok(op.tekst.includes(`${op.polozajMirovanja} m`), 'V4 tekst must contain trap position');
+                ok(typeof z.tekstObjasnjena === 'string' && z.tekstObjasnjena.includes('nije bitan'),
+                    'V4 explanation must note the position datum is irrelevant in v/t');
+            }
+            if (op.predlozak === 'V3' || op.predlozak === 'A3')
+                ok(Math.abs(k.a) > 1e-9 && Math.abs(k.a * dt) > 1e-9, `${op.predlozak} requires a!=0,dv!=0`);
+            if (op.predlozak === 'V1' && op.pocetniPolozaj !== null) {
+                // početni položaj kao suvišna zamka u v/t: stvarni s0, unutar prikazanih
+                // y-granica, različit od v0 (inače bi zamka bila točan odgovor), samo x-mod
+                ok(Number.isInteger(op.pocetniPolozaj) && approx(op.pocetniPolozaj, k.s0),
+                    `V1 position datum must equal phase1 s0, got ${op.pocetniPolozaj} vs ${k.s0}`);
+                ok(Math.abs(k.s0 - k.v0) > 1e-9, 'V1 position datum only when s0!=v0');
+                ok(op.pocetniPolozaj >= z._ciljniYMin && op.pocetniPolozaj <= z._ciljniYMax,
+                    `V1 position datum ${op.pocetniPolozaj} outside displayed y range ${z._ciljniYMin}..${z._ciljniYMax}`);
+                ok(h.gib.S !== 's', 'V1 position datum omitted in s-mode');
+                ok(op.tekst.includes(`${op.pocetniPolozaj} m`), 'V1 tekst must contain position datum');
+                ok(typeof z.tekstObjasnjena === 'string' && z.tekstObjasnjena.includes('nije bitan'),
+                    'V1 explanation must note the start position is irrelevant in v/t');
+            }
+            if (op.predlozak === 'A1') ok(Math.abs(k.a) > 1e-9, 'A1 requires a!=0');
+            if (op.predlozak === 'A2' || op.predlozak === 'V2')
+                ok(Math.abs(k.a * dt) > 1e-9, `${op.predlozak} requires dv!=0`);
+            ok(typeof op.tekst === 'string' && op.tekst.length > 10, 'opis tekst empty');
+            ok(typeof z.tekstObjasnjena === 'string' && z.tekstObjasnjena.includes(String(a.y1)),
+                'rijec explanation must state end y');
+        }
+        if (z.ciljniTip === 'a/t') ok(Math.abs(k.a) > 1e-9, 'rijec a/t target requires a1!=0');
+        if (z.gradivo === 'jednoliko')
+            ok(z.ciljniTip !== 'a/t' && Math.abs(k.a) < 1e-9, 'rijec jednoliko: no a/t target, a=0');
+        ok(!z.pomocData, `rijec must have no pomocData, got ${JSON.stringify(z.pomocData)}`);
+    }
+
     // Fuzzy y bounds: integer, contain the segment with >= 2 units to spare,
     // and are strictly wider than the segment itself (no snug-fit hint).
     const granice = h.gib.api.graniceYCiljnogGrafa;
@@ -199,10 +266,12 @@ function checkTezina7(z, h) {
     }
 
     // Source-chart pomoc overlay shown after checking (oblikujPitanjeIZadatak,
-    // tezina 7): integral conversions (v/t->s/t, a/t->v/t) get a 'povrsina'
+    // tezina 7 prijevod): integral conversions (v/t->s/t, a/t->v/t) get a 'povrsina'
     // overlay over the drawn phase's source segment (area = Δs odnosno Δv);
     // sloped-source conversions get 'nagib_ili_delta'; horizontal
     // non-integral sources (npr. s/t mirovanje) get no overlay.
+    // (Varijanta 'rijec' nema izvorni graf ni pomocData - provjereno gore.)
+    if (!jeRijec) {
     const pd = z.pomocData;
     const jeIntegralni = (z.vrstaGrafa === 'v/t' && z.ciljniTip === 's/t')
         || (z.vrstaGrafa === 'a/t' && z.ciljniTip === 'v/t');
@@ -232,6 +301,7 @@ function checkTezina7(z, h) {
             ok(!pd, `tezina 7 horizontal non-integral source must have no pomocData, got ${JSON.stringify(pd)}`);
         }
     }
+    } // if (!jeRijec) pomocData
 }
 
 function checkTezina6Candidates(z) {
