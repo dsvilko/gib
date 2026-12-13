@@ -14,7 +14,7 @@ const { Worker } = require('node:worker_threads');
 const path = require('node:path');
 
 const GRADIVA = (process.env.GRADIVA || 'jednoliko,sva,krivo').split(',');
-const TEZINE = (process.env.TEZINE || '0,1,2,3,4,5,6').split(',').map(Number);
+const TEZINE = (process.env.TEZINE || '0,1,2,3,4,5,6,7').split(',').map(Number);
 const N = Number(process.env.N || 200);
 const BASE_SEED = Number(process.env.SEED || 123456789);
 const HEARTBEAT_TIMEOUT_MS = Number(process.env.HANG_TIMEOUT || 10000);

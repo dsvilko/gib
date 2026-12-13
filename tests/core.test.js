@@ -12,7 +12,7 @@ const { Worker } = require('node:worker_threads');
 const path = require('node:path');
 
 const GRADIVA = ['jednoliko', 'sva', 'krivo'];
-const TEZINE = [0, 1, 2, 3, 4, 5, 6];
+const TEZINE = [0, 1, 2, 3, 4, 5, 6, 7];
 const N = Number(process.env.N || 40);
 const BASE_SEED = Number(process.env.SEED || 20260826);
 const HEARTBEAT_TIMEOUT_MS = Number(process.env.HANG_TIMEOUT || 10000);
