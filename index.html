@@ -1937,7 +1937,11 @@ function generirajZadatak() {
         }
         tezina = odabranaTezina;
         gradivo = odabranoGradivo;
-        
+
+        // Težina 7: varijanta "riječ" (prva faza zadana tekstom, crta se u prazan
+        // ciljni graf) bira se nasumično; inače postojeći "prijevod" graf->graf.
+        const jeRijec7 = (tezina === 7) && (Math.random() < 0.5);
+
         let dopusteniGrafovi = [];
         if (gradivo === 'jednoliko') {
             // Jednolika gibanja: nema akceleracije, pa ni a/t grafa ni s/t-krivo
@@ -1969,13 +1973,17 @@ function generirajZadatak() {
             else if (tezina === 7) dopusteniGrafovi = ['s/t-krivo'];            // nacrtaj
         }
 
+        // Varijanta "riječ" za gradivo "krivo" ponaša se kao "sva" (bez krivulja):
+        // generira se ravnim fazama, a opisuje se samo prva.
+        if (jeRijec7 && gradivo === 'krivo') dopusteniGrafovi = ['s/t', 'v/t', 'a/t'];
+
         const vrstaGrafa = dopusteniGrafovi[Math.floor(Math.random() * dopusteniGrafovi.length)];
 
         
         
         let kandidati = null;
         let ciljniTip = null; // težina 7: tip grafa koji korisnik treba nacrtati
-        let nacrtanaFaza = 2; // težina 7: indeks faze koja nedostaje u ciljnom grafu (3. faza)
+        let nacrtanaFaza = jeRijec7 ? 0 : 2; // težina 7: indeks faze koja nedostaje u ciljnom grafu ("riječ": 1., inače 3.)
 
         while(!isDobarGraf && pokusaji2 < 10) {
             pokusaji2++;
@@ -2006,11 +2014,22 @@ function generirajZadatak() {
                 //zakrpa za težinu 6: iz nekog razloga v/t graf ne smije imati mirovanje u 2. fazi
                 if(tezina === 6 && vrstaGrafa === 'v/t' && gradivo === 'jednoliko' && faze[1].kinematika.v0 == 0) isDobarGraf = false;
 
-                // Težina 7: odaberi ciljni tip u koji se 3. faza može nacrtati ravnim odsječkom
+                // Težina 7: odaberi ciljni tip u koji se nacrtana faza može nacrtati ravnim odsječkom
                 if (tezina === 7 && isDobarGraf) {
-                    const mogucnosti = moguciCiljniTipoviZaCrtanje(vrstaGrafa, gradivo).sort(() => Math.random() - 0.5);
-                    ciljniTip = mogucnosti.find(c => provjeriCrtanjeSegmenta(faze, c, nacrtanaFaza)) || null;
-                    if (!ciljniTip) isDobarGraf = false;
+                    if (jeRijec7) {
+                        // Varijanta "riječ": crta se 1. faza iz opisa; pojas mora biti dovoljno širok za klikove
+                        if (faze[0].t1 - faze[0].t0 < 2) isDobarGraf = false;
+                        else {
+                            const mogucnosti = moguciCiljniTipoviIzRijeci(gradivo).sort(() => Math.random() - 0.5);
+                            ciljniTip = mogucnosti.find(c => provjeriCrtanjeSegmenta(faze, c, nacrtanaFaza)
+                                && (c !== 'a/t' || Math.abs(faze[0].kinematika.a) > 1e-9)) || null;
+                            if (!ciljniTip) isDobarGraf = false;
+                        }
+                    } else {
+                        const mogucnosti = moguciCiljniTipoviZaCrtanje(vrstaGrafa, gradivo).sort(() => Math.random() - 0.5);
+                        ciljniTip = mogucnosti.find(c => provjeriCrtanjeSegmenta(faze, c, nacrtanaFaza)) || null;
+                        if (!ciljniTip) isDobarGraf = false;
+                    }
                 }
             }
 
@@ -2115,7 +2134,7 @@ function generirajZadatak() {
         // Nevaljane runde (nije nadjen dobar graf) nemaju što oblikovati - faze su
         // tada ostatak zadnjeg odbaćenog pokušaja i mogu nedostajati kinematika.
         if (isDobarGraf) {
-            trenutniZadatak = { vrstaGrafa, faze, gradivo, tezina, pitaniTip, kandidati, ciljniTip, nacrtanaFaza };
+            trenutniZadatak = { vrstaGrafa, faze, gradivo, tezina, pitaniTip, kandidati, ciljniTip, nacrtanaFaza, nacinZadatka7: (tezina === 7 ? (jeRijec7 ? 'rijec' : 'prijevod') : null) };
             if (tezina === 6) {
                 trenutniZadatak.tocanOdgovor = kandidati.findIndex(k => k.ispravan) + 1; // 1-4, ne 0-3
             }
@@ -2194,14 +2213,24 @@ function generirajZadatak() {
         unosVisestrukiBox.style.display = 'none';
         pitanjeGrafoviRed.style.display = 'none';
         mjernaJedinica.textContent = '';
-        grafPreklop.style.display = 'flex';
         unosCrtanjaBox.style.display = 'flex';
         crtanjeState = null;
         crtanjeTocno = null;
-        prikazujeSeCiljGraf = false;
-        azurirajOznakePreklopaGrafa();
-        btnPrikazIzvorni.classList.add('active');
-        btnPrikazCiljni.classList.remove('active');
+        if (trenutniZadatak.nacinZadatka7 === 'rijec') {
+            // Varijanta "riječ": nema izvornog grafa - kreće se izravno u praznom
+            // ciljnom grafu, preklop se ne prikazuje.
+            grafPreklop.style.display = 'none';
+            prikazujeSeCiljGraf = true;
+            chartContainer.classList.add('crtanje-aktivno');
+            btnPrikazIzvorni.classList.remove('active');
+            btnPrikazCiljni.classList.add('active');
+        } else {
+            grafPreklop.style.display = 'flex';
+            prikazujeSeCiljGraf = false;
+            azurirajOznakePreklopaGrafa();
+            btnPrikazIzvorni.classList.add('active');
+            btnPrikazCiljni.classList.remove('active');
+        }
     } else if (trenutniZadatak.tezina === 6) {
         unosBrojaBox.style.display = 'flex';
         unosPrepoznavanjeBox.style.display = 'none';
@@ -2224,7 +2253,9 @@ function generirajZadatak() {
     }
     
     skalirajSveGrafove();
-    prikaziGraf(trenutniZadatak);
+    // Varijanta "riječ" nema izvornog grafa: glavni graf je od početka pripremljeni ciljni.
+    if (trenutniZadatak.tezina === 7 && trenutniZadatak.nacinZadatka7 === 'rijec') prikaziCiljniGraf(trenutniZadatak);
+    else prikaziGraf(trenutniZadatak);
     zadatakSekcija.classList.remove('hidden');
 
     // Pripremi UI za simulaciju
@@ -2532,6 +2563,135 @@ function graniceYCiljnogGrafa(faze, ciljniTip) {
     const padLo = baza + Math.floor(Math.random() * 3); // +0..2 nasumično
     const padHi = baza + Math.floor(Math.random() * 3);
     return [Math.floor(lo - padLo), Math.ceil(hi + padHi)];
+}
+
+// Težina 7 (varijanta "riječ"): ciljni tipovi u koje se PRVA faza generiranog
+// gibanja može nacrtati iz opisa riječima. Identitet je dopušten (riječi su
+// neutralan izvor); ravnost i cjelobrojnost gatea provjeriCrtanjeSegmenta
+// (faze, c, 0), uz dodatni uvjet da a/t cilj traži a1 != 0.
+function moguciCiljniTipoviIzRijeci(gradivo) {
+    if (gradivo === 'jednoliko') return ['s/t', 'v/t']; // a/t bi uvijek bilo 0
+    return ['s/t', 'v/t', 'a/t']; // 'sva'; 'krivo' se u ovoj varijanti ponaša kao 'sva'
+}
+
+// Težina 7 (varijanta "riječ"): iz kinematike 1. faze izaberi jedan primjenjivi
+// predložak teksta i vrati strukturirani opis {predlozak, ciljniTip, dt, s0, v0,
+// a, s1, v1, dx, dv, tekst} (za V4 i polozajMirovanja). Predložak otkriva dva od
+// tri podatka (početak, tempo/promjena, trajanje); treći učenik računa. Budući da
+// su svi parametri generirane faze cijeli brojevi, izvedeni Δt = Δ/tempo uvijek je
+// točno dt faze. Treći argument graniceY = [lo, hi] prikaznog y-raspona ciljnog
+// grafa služi V4 predlošku (mirovanje u v/t): u tekst se tada ubaci i suvišan,
+// nasumičan podatak "miruje na X m" (X iz tog raspona, različit od 0) - položaj
+// tijela u v/t grafu nije bitan, a zamka lovi one koji crtaju kao da je x/t.
+// Isti raspon V1 predložak koristi da u tekst umetne stvarni početni položaj
+// (samo x-mod, s0 unutar raspona i s0 != v0) kao suvišnu zamku istog tipa.
+function opisPrveFazeRijecima(faza, ciljniTip, graniceY) {
+    const k = faza.kinematika;
+    if (!k) return null;
+    const dt = faza.t1 - faza.t0;
+    const { s0, v0, a, s1 } = k;
+    const v1 = v0 + a * dt;
+    const dx = s1 - s0;
+    const dv = a * dt;
+    const sNacin = (typeof S !== 'undefined' && S === 's');
+    const miruje = Math.abs(v0) < 1e-9 && Math.abs(a) < 1e-9;
+    const abs = (v) => Math.abs(v);
+    const smjer = (v) => v > 0 ? 'naprijed' : 'unazad';
+    // "brzinom 3 m/s" (+ "unazad" kad je brzina negativna; u s-modu je v>=0 pa smjer izostavljamo)
+    const brzinaTekst = (v) => `brzinom ${abs(v)} m/s${(!sNacin && v < 0) ? ' unazad' : ''}`;
+    const akcTekst = (vrijednost) => `${abs(vrijednost)} m/s² usmjerenom ${smjer(vrijednost)}`;
+    const ubrzava = (Math.abs(v0) < 1e-9 || v0 * a > 0) ? 'ubrzava' : 'usporava';
+
+    const primjenjivi = [];
+    if (ciljniTip === 's/t') {
+        if (!miruje && Math.abs(a) < 1e-9) primjenjivi.push('S1', 'S2');
+        if (miruje) primjenjivi.push('S3');
+    } else if (ciljniTip === 'v/t') {
+        if (miruje) primjenjivi.push('V4');
+        else {
+            primjenjivi.push('V1');
+            if (Math.abs(dv) > 1e-9) primjenjivi.push('V2');
+            if (Math.abs(a) > 1e-9 && Math.abs(dv) > 1e-9) primjenjivi.push('V3');
+        }
+    } else if (ciljniTip === 'a/t') {
+        if (Math.abs(a) > 1e-9) primjenjivi.push('A1');
+        if (Math.abs(dv) > 1e-9) primjenjivi.push('A2');
+        if (Math.abs(a) > 1e-9 && Math.abs(dv) > 1e-9) primjenjivi.push('A3');
+    }
+    if (!primjenjivi.length) return null;
+    const predlozak = primjenjivi[Math.floor(Math.random() * primjenjivi.length)];
+
+    let tekst = '';
+    let polozajMirovanja = null; // samo V4: suvišan podatak o položaju (vidi gore)
+    // Samo V1 (x-mod): početni položaj u tekstu je za v/t graf suvišan podatak
+    // (zamka kao kod V4) - uključujemo ga samo kad je stvarni s0 unutar prikazanog
+    // y-raspona (inače ga se ne bi moglo ni nacrtati) i različit od v0 (inače bi
+    // "pogrešan" odgovor slučajno bio točan). U s-modu je s0 uvijek 0, pa izostavljamo.
+    const pocetniPolozaj = (!sNacin && graniceY && s0 >= graniceY[0] && s0 <= graniceY[1] && Math.abs(s0 - v0) > 1e-9) ? s0 : null;
+    switch (predlozak) {
+        case 'S1':
+            tekst = sNacin
+                ? `Auto ${dt} s vozi brzinom ${v0} m/s.`
+                : `Auto je krenuo od ${s0} m i ${dt} s vozi ${smjer(v0)} brzinom ${abs(v0)} m/s.`;
+            break;
+        case 'S2':
+            tekst = sNacin
+                ? `Auto se pomaknuo ${dx} m brzinom ${v0} m/s.`
+                : `Auto je krenuo od ${s0} m, pomaknuo se ${abs(dx)} m ${smjer(dx)} brzinom ${abs(v0)} m/s.`;
+            break;
+        case 'S3':
+            tekst = sNacin ? `Auto ${dt} s miruje.` : `Auto ${dt} s miruje na ${s0} m.`;
+            break;
+        case 'V4':
+            if (graniceY) {
+                let lo = graniceY[0], hi = graniceY[1];
+                if (sNacin) lo = Math.max(lo, 0); // udaljenost u s-modu ne može biti negativna
+                const vrijednosti = [];
+                for (let v = lo; v <= hi; v++) if (v !== 0) vrijednosti.push(v); // na nuli zamka ne radi
+                if (vrijednosti.length) polozajMirovanja = vrijednosti[Math.floor(Math.random() * vrijednosti.length)];
+            }
+            tekst = (polozajMirovanja !== null)
+                ? `Auto ${dt} s miruje na ${polozajMirovanja} m.`
+                : `Auto ${dt} s miruje.`;
+            break;
+        case 'V1':
+            if (Math.abs(a) < 1e-9) {
+                if (pocetniPolozaj !== null) {
+                    tekst = `Auto je krenuo od ${pocetniPolozaj} m i ${dt} s vozi jednoliko ${smjer(v0)} brzinom ${abs(v0)} m/s.`;
+                } else {
+                    tekst = sNacin
+                        ? `Auto ${dt} s vozi jednoliko brzinom ${v0} m/s.`
+                        : `Auto ${dt} s vozi jednoliko ${smjer(v0)} brzinom ${abs(v0)} m/s.`;
+                }
+            } else if (Math.abs(v0) < 1e-9) {
+                tekst = (pocetniPolozaj !== null)
+                    ? `Auto je krenuo od ${pocetniPolozaj} m iz mirovanja i u ${dt} s ubrzava akceleracijom ${akcTekst(a)}.`
+                    : `Auto kreće iz mirovanja i u ${dt} s ubrzava akceleracijom ${akcTekst(a)}.`;
+            } else {
+                tekst = (pocetniPolozaj !== null)
+                    ? `Auto je krenuo od ${pocetniPolozaj} m ${brzinaTekst(v0)} i ${dt} s ${ubrzava} akceleracijom ${akcTekst(a)}.`
+                    : `Auto je krenuo ${brzinaTekst(v0)} i ${dt} s ${ubrzava} akceleracijom ${akcTekst(a)}.`;
+            }
+            break;
+        case 'V2':
+            tekst = `Auto je krenuo ${brzinaTekst(v0)} i brzina mu se u ${dt} s ${dv > 0 ? 'povećala' : 'smanjila'} za ${abs(dv)} m/s.`;
+            break;
+        case 'V3':
+            tekst = (Math.abs(v0) < 1e-9)
+                ? `Auto kreće iz mirovanja i ubrzava akceleracijom ${akcTekst(a)}, dok mu se brzina ne ${dv > 0 ? 'poveća' : 'smanji'} za ${abs(dv)} m/s.`
+                : `Auto je krenuo ${brzinaTekst(v0)} i ${ubrzava} akceleracijom ${akcTekst(a)}, dok mu se brzina ne ${dv > 0 ? 'poveća' : 'smanji'} za ${abs(dv)} m/s.`;
+            break;
+        case 'A1':
+            tekst = `Auto ${dt} s ima stalnu akceleraciju ${akcTekst(a)}.`;
+            break;
+        case 'A2':
+            tekst = `Autu se u ${dt} s brzina ${dv > 0 ? 'povećala' : 'smanjila'} za ${abs(dv)} m/s.`;
+            break;
+        case 'A3':
+            tekst = `Auto ima stalnu akceleraciju ${akcTekst(a)}, dok mu se brzina ukupno ne ${dv > 0 ? 'poveća' : 'smanji'} za ${abs(dv)} m/s.`;
+            break;
+    }
+    return { predlozak, ciljniTip, dt, s0, v0, a, s1, v1, dx, dv, tekst, polozajMirovanja, pocetniPolozaj };
 }
 
 // Sva trenutka u kojima je brzina (y0/y1 faza - komadno-linearna funkcija) jednaka 0.
@@ -3442,6 +3602,68 @@ function oblikujPitanjeIZadatak(zadatak) {
             svgs.push('pov');
             zadatak.pomocData = { tip: 'povrsina', t0: f.t0, t1: f.t1, y0: f.y0, y1: f.y1 };
         }
+    } else if(tezina === 7 && zadatak.nacinZadatka7 === 'rijec') {
+        // NACRTAJ IZ RIJEČI: gibanje je zadano tekstom; korisnik u praznom
+        // ciljnom grafu crta samo 1. dio (nacrtanaFaza = 0). Izvornog grafa
+        // nema, pa nema ni pomocData preklopa na njemu.
+        const ciljniTip = zadatak.ciljniTip;
+        const f = faze[zadatak.nacrtanaFaza];
+        // Zamućene y-granice izračunaj ovdje i zapamti (isti keš kao prikaziCiljniGraf)
+        // da graditelj opisa iz prikazanog raspona može izvući suvišan podatak za V4.
+        if (zadatak._ciljniYMin === undefined) {
+            const [lo, hi] = graniceYCiljnogGrafa(faze, ciljniTip);
+            zadatak._ciljniYMin = lo;
+            zadatak._ciljniYMax = hi;
+        }
+        const opis = opisPrveFazeRijecima(f, ciljniTip, [zadatak._ciljniYMin, zadatak._ciljniYMax]);
+        zadatak.opis = opis;
+        const seg = ciljniSegmentZaFazu(f, ciljniTip);
+        zadatak.tocanOdgovor = seg;
+        zadatak.tocanSegment = seg;
+        zadatak.interakcija = 'crtanje';
+        zadatak.pomocData = null;
+        tip = opis ? `rijec:${opis.predlozak}:${ciljniTip}` : `rijec:${ciljniTip}`;
+        tekst = `${opis ? opis.tekst : ''} Nacrtaj to gibanje u <b>${formatirajVrstuGrafa(ciljniTip)}</b> grafu.`;
+
+        const zagradiNeg = (v) => v < 0 ? `(${v})` : `${v}`;
+        const zakljucak = `Odsječak ide od (${seg.t0}, ${seg.y0}) do (${seg.t1}, ${seg.y1}).`;
+        if (!opis) {
+            infoObjasnjenje = `<b>Kako razmišljamo:</b> ${zakljucak}`;
+        } else if (ciljniTip === 's/t') {
+            if (opis.predlozak === 'S3') {
+                infoObjasnjenje = `<b>Kako razmišljamo:</b> tijelo u 1. dijelu <b>miruje</b>, pa se njegov položaj ne mijenja: nacrtaj vodoravan odsječak na visini <i>s</i> = ${opis.s0} m.<p>${zakljucak}</p>`;
+            } else if (opis.predlozak === 'S1') {
+                infoObjasnjenje = `<b>Kako razmišljamo:</b> početni položaj je <i>s</i>₁ = ${opis.s0} m, trajanje dijela Δ<i>t</i> = ${opis.dt} s, a brzina <i>v</i> = ${opis.v0} m/s. Pomak je Δ<i>s</i> = <i>v</i> · Δ<i>t</i> = ${opis.v0} · ${opis.dt} = <b>${opis.dx} m</b>.<p>Krajnji položaj: <i>s</i>₂ = <i>s</i>₁ + Δ<i>s</i> = ${opis.s0} + ${zagradiNeg(opis.dx)} = <b>${opis.s1} m</b>. ${zakljucak}</p>`;
+            } else { // S2
+                infoObjasnjenje = `<b>Kako razmišljamo:</b> iz pomaka i brzine slijedi proteklo vrijeme: Δ<i>t</i> = Δ<i>s</i> / <i>v</i> = ${opis.dx} / ${zagradiNeg(opis.v0)} = <b>${opis.dt} s</b> — upravo toliko traje odsječak koji crtaš.<p>Početni položaj je <i>s</i>₁ = ${opis.s0} m, pa je krajnji <i>s</i>₂ = ${opis.s0} + ${zagradiNeg(opis.dx)} = <b>${opis.s1} m</b>. ${zakljucak}</p>`;
+            }
+        } else if (ciljniTip === 'v/t') {
+            const napomenaPocetniPolozaj = (opis.pocetniPolozaj !== null && opis.pocetniPolozaj !== undefined)
+                ? ` Podatak o početnom položaju (${opis.pocetniPolozaj} m) u <span class="x-t">v–t</span> grafu nije bitan — važna je samo brzina.`
+                : '';
+            if (opis.predlozak === 'V4') {
+                const napomenaPolozaj = (opis.polozajMirovanja !== null && opis.polozajMirovanja !== undefined)
+                    ? ` Podatak o položaju (${opis.polozajMirovanja} m) u <span class="x-t">v–t</span> grafu nije bitan — brzina je svugdje jednaka nuli, pa linija ide na nulu, a ne na navedenu visinu.`
+                    : '';
+                infoObjasnjenje = `<b>Kako razmišljamo:</b> tijelo u 1. dijelu <b>miruje</b> (<i>v</i> = 0 m/s), pa je odsječak vodoravna linija na nuli.${napomenaPolozaj}<p>${zakljucak}</p>`;
+            } else if (opis.predlozak === 'V1' && Math.abs(opis.a) < 1e-9) {
+                infoObjasnjenje = `<b>Kako razmišljamo:</b> brzina je stalna, <i>v</i> = ${opis.v0} m/s, pa je odsječak vodoravna linija na toj visini.${napomenaPocetniPolozaj}<p>${zakljucak}</p>`;
+            } else if (opis.predlozak === 'V1') {
+                infoObjasnjenje = `<b>Kako razmišljamo:</b> početna brzina je <i>v</i>₁ = ${opis.v0} m/s, akceleracija <i>a</i> = ${opis.a} m/s², a trajanje Δ<i>t</i> = ${opis.dt} s. Promjena brzine: Δ<i>v</i> = <i>a</i> · Δ<i>t</i> = ${opis.a} · ${opis.dt} = <b>${opis.dv} m/s</b>.<p>Krajnja brzina: <i>v</i>₂ = <i>v</i>₁ + Δ<i>v</i> = ${opis.v0} + ${zagradiNeg(opis.dv)} = <b>${opis.v1} m/s</b>.${napomenaPocetniPolozaj} ${zakljucak}</p>`;
+            } else if (opis.predlozak === 'V2') {
+                infoObjasnjenje = `<b>Kako razmišljamo:</b> početna brzina je <i>v</i>₁ = ${opis.v0} m/s, a brzina se u tom dijelu promijenila za Δ<i>v</i> = ${opis.dv} m/s.<p>Krajnja brzina: <i>v</i>₂ = <i>v</i>₁ + Δ<i>v</i> = ${opis.v0} + ${zagradiNeg(opis.dv)} = <b>${opis.v1} m/s</b>. ${zakljucak}</p>`;
+            } else { // V3
+                infoObjasnjenje = `<b>Kako razmišljamo:</b> iz promjene brzine i akceleracije slijedi trajanje: Δ<i>t</i> = Δ<i>v</i> / <i>a</i> = ${opis.dv} / ${zagradiNeg(opis.a)} = <b>${opis.dt} s</b>.<p>Krajnja brzina: <i>v</i>₂ = <i>v</i>₁ + Δ<i>v</i> = ${opis.v0} + ${zagradiNeg(opis.dv)} = <b>${opis.v1} m/s</b>. ${zakljucak}</p>`;
+            }
+        } else { // ciljniTip === 'a/t'
+            if (opis.predlozak === 'A1') {
+                infoObjasnjenje = `<b>Kako razmišljamo:</b> akceleracija je zadana, <i>a</i> = ${opis.a} m/s², pa je odsječak vodoravna linija na toj visini.<p>${zakljucak}</p>`;
+            } else if (opis.predlozak === 'A2') {
+                infoObjasnjenje = `<b>Kako razmišljamo:</b> akceleracija je omjer promjene brzine i proteklog vremena: <i>a</i> = Δ<i>v</i> / Δ<i>t</i> = ${opis.dv} / ${opis.dt} = <b>${opis.a} m/s²</b>.<p>${zakljucak}</p>`;
+            } else { // A3
+                infoObjasnjenje = `<b>Kako razmišljamo:</b> iz promjene brzine i akceleracije slijedi trajanje: Δ<i>t</i> = Δ<i>v</i> / <i>a</i> = ${opis.dv} / ${zagradiNeg(opis.a)} = <b>${opis.dt} s</b>, a visina odsječka je zadana akceleracija <i>a</i> = ${opis.a} m/s².<p>${zakljucak}</p>`;
+            }
+        }
     } else if(tezina === 7) {
         // NACRTAJ: isti zadatak kao težina 6, ali umjesto odabira među grafovima
         // korisnik SAM nacrta nedostajući (3.) dio ciljnog grafa.
@@ -3485,13 +3707,13 @@ function oblikujPitanjeIZadatak(zadatak) {
             `;
             }
         } else if (vrstaGrafa === 'v/t' && ciljniTip === 'a/t') {
-            svgs = ['v-a'];
+            svgs = ['u-desno','v-a'];
             infoObjasnjenje = `<b>Kako razmišljamo:</b> akceleracija je nagib odsječka u <span class='x-t'>v–t</span> grafu.
             <p><span class='redni-broj'>1.</span> <b>Promjena brzine i proteklo vrijeme</b> u ${fIdx + 1}. dijelu:<br>&ensp;&emsp;<span class="dy">Δ<i>v</i></span> = <i>v</i>₂ − <i>v</i>₁ = ${f.y1} − ${zagradiNeg(f.y0)} = <b>${f.y1 - f.y0} m/s</b><br>&ensp;&emsp;<span class="dx">Δ<i>t</i></span> = <i>t</i>₂ − <i>t</i>₁ = ${f.t1} − ${f.t0} = <b>${dt} s</b></p>
             <p><span class='redni-broj'>2.</span> <b>Akceleracija</b> je omjer promjene brzine i proteklog vremena:<br>&ensp;&emsp;<i>a</i> = <span class="dy">Δ<i>v</i></span> / <span class="dx">Δ<i>t</i></span><br>&ensp;&emsp;= <span class="dy">${f.y1 - f.y0} m/s</span> / <span class="dx">${dt} s</span> = <b>${k.a} m/s²</b></p>
             <p><b>Zaključak:</b> u <span class='x-t'>a–t</span> grafu nacrtaj vodoravan odsječak na visini <i>a</i> = ${k.a} m/s².</p>`;
         } else if (vrstaGrafa === 'a/t' && ciljniTip === 'v/t') {
-            svgs = ['v-a'];
+            svgs = ['u-lijevo','v-a'];
             if (k.a !== 0) svgs.push('pov');
             if (k.a === 0) {
                 // Specijalni slučaj: bez površine i računa - brzina se ne mijenja.
@@ -3504,7 +3726,7 @@ function oblikujPitanjeIZadatak(zadatak) {
             <p><span class='redni-broj'>3.</span> <b>Početak i kraj odsječka:</b> početna brzina <i>v</i>₁ je krajnja brzina prethodnog, već nacrtanog dijela, <i>v</i>₁ = ${k.v0} m/s, a krajnja je <i>v</i>₂ = <i>v</i>₁ + Δ<i>v</i> = ${k.v0} + ${zagradiNeg(k.a * dt)} = <b>${v1} m/s</b>.</p>`;
             }
         } else if (vrstaGrafa === 's/t-krivo' && ciljniTip === 'v/t') {
-            svgs = ['s-v'];
+            svgs = ['u-desno','s-v'];
             // Točno određivanje krajeva bez "od oka" mjerenja nagiba tangente:
             // početak = kraj prethodnog (već nacrtanog) dijela, a srednja brzina
             // dijela = nagib spojnice njegovih krajeva na s/t grafu = (v0+v1)/2.
@@ -4796,8 +5018,8 @@ const simulacijaPlugin = {
 };
 
 // NOVI PLUGIN: težina 7 - vodiči, korisnikov odsječak i mjehurići s vrijednostima
-// (isti vizualni jezik kao 'direktno' u vizualniAsistentPlugin: crvena okomita
-// linija + disk s x-vrijednosti, plava vodoravna linija + disk s y-vrijednosti)
+// (isti vizualni jezik kao 'direktno' u vizualniAsistentPlugin: plava okomita
+// linija + disk s x-vrijednosti, crvena vodoravna linija + disk s y-vrijednosti)
 const crtanjePlugin = {
     id: 'crtanje',
     afterDraw: (chart) => {
@@ -4820,16 +5042,20 @@ const crtanjePlugin = {
 
         ctx.save();
 
-        // Zasjenjeno područje i isprekidani vodiči na granicama nacrtane faze
-        ctx.fillStyle = DM ? '#ffffff14' : '#00000014';
-        ctx.fillRect(px(f.t0), ca.top, px(f.t1) - px(f.t0), ca.bottom - ca.top);
-        ctx.setLineDash([6, 4]);
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = DM ? '#ffffff88' : '#00000066';
-        [f.t0, f.t1].forEach(t => {
-            ctx.beginPath(); ctx.moveTo(px(t), ca.top); ctx.lineTo(px(t), ca.bottom); ctx.stroke();
-        });
-        ctx.setLineDash([]);
+        // Zasjenjeno područje i isprekidani vodiči na granicama nacrtane faze.
+        // Varijanta "riječ" ih NAMJERNO nema: trajanje se ponekad mora izračunati,
+        // a pravi kraj pokaže tek točan odsječak nakon provjere.
+        if (z.nacinZadatka7 !== 'rijec') {
+            ctx.fillStyle = DM ? '#ffffff14' : '#00000014';
+            ctx.fillRect(px(f.t0), ca.top, px(f.t1) - px(f.t0), ca.bottom - ca.top);
+            ctx.setLineDash([6, 4]);
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = DM ? '#ffffff88' : '#00000066';
+            [f.t0, f.t1].forEach(t => {
+                ctx.beginPath(); ctx.moveTo(px(t), ca.top); ctx.lineTo(px(t), ca.bottom); ctx.stroke();
+            });
+            ctx.setLineDash([]);
+        }
 
         function disk(x, y, boja, tekst) {
             ctx.beginPath(); ctx.arc(x, y, DISK_R, 0, Math.PI * 2);
@@ -4841,12 +5067,12 @@ const crtanjePlugin = {
         function bubbleLines(pt) {
             ctx.setLineDash([6, 4]); ctx.lineWidth = 2;
             ctx.beginPath(); ctx.moveTo(px(pt.x), ca.top); ctx.lineTo(px(pt.x), ca.bottom);
-            ctx.strokeStyle = cssVar('--crvena'); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(ca.left, py(pt.y)); ctx.lineTo(ca.right, py(pt.y));
             ctx.strokeStyle = cssVar('--primary'); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(ca.left, py(pt.y)); ctx.lineTo(ca.right, py(pt.y));
+            ctx.strokeStyle = cssVar('--crvena'); ctx.stroke();
             ctx.setLineDash([]);
-            disk(px(pt.x), yNula + DISK_OFF, cssVar('--crvena'), String(pt.x));
-            disk(xNula - DISK_OFF, py(pt.y), cssVar('--primary'), String(pt.y));
+            disk(px(pt.x), yNula + DISK_OFF, cssVar('--primary'), String(pt.x));
+            disk(xNula - DISK_OFF, py(pt.y), cssVar('--crvena'), String(pt.y));
         }
         function dot(pt, boja) {
             ctx.beginPath(); ctx.arc(px(pt.x), py(pt.y), 6, 0, Math.PI * 2);
@@ -4866,8 +5092,10 @@ const crtanjePlugin = {
         // je polovici pojasa trenutno miš/prst (postavljanje ili pomicanje kraja)
         const imaPreview = !danOdgovor && !!st?.preview;
         const zadanaPocetna = (!st?.from && imaPreview && st.preview.kraj) ? pocetnaTockaZaCrtanje() : null;
-        const effFrom = (imaPreview && st.preview.x === f.t0) ? st.preview : (st?.from ?? zadanaPocetna);
-        const effTo = (imaPreview && st.preview.x === f.t1) ? st.preview : st?.to;
+        // Pregled zamjenjuje onaj kraj koji bi sljedeći klik postavio (preview.kraj);
+        // kod "prijevod" varijante to je ekvivalentno staroj usporedbi s granicama pojasa.
+        const effFrom = (imaPreview && !st.preview.kraj) ? st.preview : (st?.from ?? zadanaPocetna);
+        const effTo = (imaPreview && st.preview.kraj) ? st.preview : st?.to;
         if (st?.from && st?.to) {
             const boja = (danOdgovor && crtanjeTocno !== null)
                 ? (crtanjeTocno ? cssVar('--success') : cssVar('--danger'))
@@ -4912,7 +5140,8 @@ const crtanjePlugin = {
             // početne/krajnje vrijednosti. Siva spojnica iz težine 2 se ne
             // crta: točan odsječak već jest ta spojnica (zeleno gore).
             const jeIntegralniPrijelaz = (z.vrstaGrafa === 'v/t' && z.ciljniTip === 's/t')
-                || (z.vrstaGrafa === 'a/t' && z.ciljniTip === 'v/t');
+                || (z.vrstaGrafa === 'a/t' && z.ciljniTip === 'v/t')
+                || (z.nacinZadatka7 === 'rijec' && (z.ciljniTip === 's/t' || z.ciljniTip === 'v/t'));
             if (jeIntegralniPrijelaz && Math.abs(seg.y1 - seg.y0) > 1e-9) {
                 const bojaDelta = cssVar('--crvena');
                 ctx.save();
@@ -5116,7 +5345,9 @@ function prikaziCiljniGraf(zadatak) {
                     ticks: { display: false, stepSize: 1, precision: 0 },
                     grid: { color: (ctx) => ctx.tick.value === 0 ? 'transparent' : (DM ? '#ffffff33' : '#00000022') },
                     min: 0,
-                    max: zadatak.faze[2].t1
+                    // Varijanta "riječ": pripremljeni graf pokriva samo crtanu (1.) fazu + 2 s
+                    // margine (završno vrijeme je slobodno, pa mora biti prostora i za promašaj).
+                    max: (zadatak.nacinZadatka7 === 'rijec') ? zadatak.faze[zadatak.nacrtanaFaza].t1 + 2 : zadatak.faze[2].t1
                 },
                 y: {
                     border: { display: false },
@@ -5952,7 +6183,8 @@ function pocetnaTockaZaCrtanje() {
 // granicu nacrtane faze, pa korisnik bira samo visine dvaju krajeva odsječka.
 // Koji se kraj postavlja/pomiče određuje STRANA klika (lijeva/desna polovica
 // pojasa faze po x-vrijednosti), pa ponovni klik na istoj strani pomiče taj
-// kraj umjesto da započinje novi odsječak.
+// kraj umjesto da započinje novi odsječak. Iznimka je varijanta "riječ": kraj
+// se postavlja slobodno (pogledaj granu dolje).
 function tockaCrtanjaIzDogadaja(e) {
     if (!e || !chartInstance || !trenutniZadatak || trenutniZadatak.tezina !== 7 || !prikazujeSeCiljGraf) return null;
     const canvas = document.getElementById('gibanjaChart');
@@ -5961,7 +6193,13 @@ function tockaCrtanjaIzDogadaja(e) {
     const cx = e.clientX - rect.left;
     const cy = e.clientY - rect.top;
     const ca = chartInstance.chartArea;
-    if (ca && (cx < ca.left || cx > ca.right || cy < ca.top || cy > ca.bottom)) return null;
+    if (ca) {
+        // Varijanta "riječ": početna točka leži točno na y-osi, pa klikove neposredno
+        // lijevo od osi (do 14 px) tretiramo kao unutar grafa - inače bi gađanje
+        // početne točke bilo pogađanje točke samo u njezinoj lijevoj polovici.
+        const lijevaGranica = (trenutniZadatak.nacinZadatka7 === 'rijec') ? ca.left - 14 : ca.left;
+        if (cx < lijevaGranica || cx > ca.right || cy < ca.top || cy > ca.bottom) return null;
+    }
     const yOs = chartInstance.scales.y;
     let y = Math.round(yOs.getValueForPixel(cy));
     if (!Number.isFinite(y)) return null;
@@ -5969,6 +6207,22 @@ function tockaCrtanjaIzDogadaja(e) {
     const klikX = chartInstance.scales.x.getValueForPixel(cx);
     if (!Number.isFinite(klikX)) return null;
     const f = trenutniZadatak.faze[trenutniZadatak.nacrtanaFaza];
+    if (trenutniZadatak.nacinZadatka7 === 'rijec') {
+        // Varijanta "riječ": nema unaprijed označenog pojasa - početak je fiksiran
+        // na t0, a kraj se postavlja slobodno na cjelobrojno vrijeme klika (trajanje
+        // se ponekad mora izračunati, pa pogrešan kraj jednostavno nije točan).
+        // Prvi klik postavlja početak, sljedeći kraj, daljnji pomiču bliži kraj.
+        const st = crtanjeState;
+        let jeKraj;
+        if (!st?.from) jeKraj = false;
+        else if (!st?.to) jeKraj = true;
+        else jeKraj = Math.abs(klikX - st.to.x) < Math.abs(klikX - st.from.x);
+        if (!jeKraj) return { x: f.t0, y, kraj: false };
+        const xOs = chartInstance.scales.x;
+        const xMax = (typeof xOs.max === 'number') ? xOs.max : f.t1;
+        const xTo = Math.min(xMax, Math.max(f.t0 + 1, Math.round(klikX)));
+        return { x: xTo, y, kraj: true };
+    }
     const jeKraj = klikX >= (f.t0 + f.t1) / 2;
     return { x: jeKraj ? f.t1 : f.t0, y, kraj: jeKraj };
 }

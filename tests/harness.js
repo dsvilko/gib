@@ -236,6 +236,8 @@ function createHarness({ seed = 1, quiet = true, indexPath = process.env.GIB_IND
         moguciCiljniTipoviZaCrtanje,
         provjeriCrtanjeSegmenta,
         graniceYCiljnogGrafa,
+        moguciCiljniTipoviIzRijeci,
+        opisPrveFazeRijecima,
         pocetnaTockaZaCrtanje,
         rasponPolozaja,
         polozajUPostotakScene,
