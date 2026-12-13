@@ -87,21 +87,33 @@ by `procesirajKlikNaGrafove()` (the chartContainer click handler) and by
   `selectVisestruki`). Used for tezina 3 and one tezina-5 variant. Also makes
   `provjeriOdgovor()` fill `tocnaFaza`/`odabranaFaza` (drives the phase
   highlight in `nacrtajOznakeFaza`).
-- `'direktno'` — tezina 1 only: axis-reading aid, **no auto-submit**. A click
-  inside a band along an axis writes that rounded value into `inputOdgovor`
-  (also used at tezina 3 + `s/t-krivo`, x-axis band only, for "Kada se tijelo
-  zaustavilo?" — see gate inside `procesirajKlikNaGrafove`) and stores
-  `{tip:'direktno', xVal, yVal}` in global `vizualnaPomocState`,
-  which `vizualniAsistentPlugin` draws: x-axis band (canvas-y within
-  −10…+25 px of y=0; asymmetric because tick numbers sit below the axis) →
-  red (`--crvena`) dashed vertical line + value disk below the axis;
-  y-axis band (canvas-x within −25…+10 px of x=0) → blue (`--primary`) dashed
-  horizontal line + disk left of the axis. One marker per axis, both may
-  coexist; re-clicking a marker's exact rounded value dismisses it (and clears
-  `inputOdgovor` only if it held exactly that value). Markers are cleared at
-  the top of `provjeriOdgovor()` (on correct answers the task's `pomocData`
-  `'ocitavanje'` overlay replaces them) and reset to null per task by
-  `generirajZadatak()`.
+- `'direktno'` — axis-reading aid, **no auto-submit** (set as `interakcija` only
+  for tezina 1 and tezina 3 + `s/t-krivo`, but the click handler is generic):
+  before answering, for **all** tezine except the tezina-7 target view (where
+  clicks draw), a click inside a band along an axis toggles a marker along that
+  axis — x-axis band (canvas-y within −10…+25 px of y=0; asymmetric because tick
+  numbers sit below the axis) → blue (`--primary`) dashed vertical line + value
+  disk below the axis; y-axis band (canvas-x within −25…+10 px of x=0) → red
+  (`--crvena`) dashed horizontal line + disk left of axis (same colours as the
+  Δ arrows below). The band branch runs
+  **before** `'faza'` in `procesirajKlikNaGrafove`, so band clicks place markers
+  even on faza tasks; clicks outside the bands still pick the phase. State is
+  `{tip:'direktno', xVals, yVals, xVal, yVal}` in global `vizualnaPomocState`
+  (`xVal`/`yVal` kept synced as the first entry for the post-check `pomocData`
+  overlay of krivo-3, drawn from the scalar fields). Up to **two markers per
+  axis, in click order**: a third distinct click evicts the oldest (FIFO);
+  re-clicking an existing rounded value removes exactly that marker. With two
+  markers on an axis the plugin also draws a Δ arrow **on the axis** (same
+  `crtajStrelicu` as `'nagib_ili_delta'`: Δt along the x-axis in `--primary`,
+  Δy along the y-axis in `--crvena`, labelled Δt/Δs/Δv/Δa with unit depending on
+  `vrstaGrafa`; the arrow's end disks coincide with the marker disks).
+  `inputOdgovor` follows the last-clicked axis — one marker → its value, two →
+  their delta (second − first) — but only for numeric-answer tasks (tezine
+  1, 2, 4, 5-non-višestruki, 3-krivo); on removal the input is rewritten only if
+  it still held exactly the previous value/delta. Markers are cleared at the top
+  of `provjeriOdgovor()` whenever the state tip is `'direktno'` (any tezina;
+  the task's `pomocData` overlay then replaces them) and reset to null per task
+  by `generirajZadatak()`.
 - `'crtanje'` — tezina 7 only: click-click drawing on the **target** chart (guarded by
   global `prikazujeSeCiljGraf`, toggled by `#grafPreklop` buttons →
   `postaviPrikazCiljnogGrafa(bool)`). Early branch in `procesirajKlikNaGrafove`

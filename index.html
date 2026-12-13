@@ -3748,7 +3748,7 @@ function provjeriOdgovor() {
 
     danOdgovor = 1;
 
-    if (trenutniZadatak?.interakcija === 'direktno') {
+    if (trenutniZadatak?.interakcija === 'direktno' || vizualnaPomocState?.tip === 'direktno') {
         vizualnaPomocState = null;
         if (chartInstance) chartInstance.update('none');
     }
@@ -4393,31 +4393,57 @@ const vizualniAsistentPlugin = {
         if (state.tip === 'direktno') {
             const podrucje = chart.chartArea;
             ctx.lineWidth = 2;
+            // xVals/yVals: markeri u redoslijedu klikanja (do 2 po osi).
+            // xVal/yVal ostaju za kompatibilnost (pomoćni podaci nakon provjere).
+            const xVals = Array.isArray(state.xVals) ? state.xVals : (state.xVal != null ? [state.xVal] : []);
+            const yVals = Array.isArray(state.yVals) ? state.yVals : (state.yVal != null ? [state.yVal] : []);
 
-            if (state.xVal != null) {
-                const xPixelDirektno = xAxis.getPixelForValue(state.xVal);
+            xVals.forEach(xVal => {
+                const xPixelDirektno = xAxis.getPixelForValue(xVal);
                 ctx.setLineDash([6, 4]);
                 ctx.beginPath();
                 ctx.moveTo(xPixelDirektno, podrucje.top);
                 ctx.lineTo(xPixelDirektno, podrucje.bottom);
-                ctx.strokeStyle = cssVar('--crvena');
+                ctx.strokeStyle = cssVar('--primary');
                 ctx.stroke();
                 ctx.setLineDash([]);
-                crtajDiskSVrijednosti(xPixelDirektno, yNula + DISK_OFFSET, cssVar('--crvena'), '');
-                dopisiYVrijednost(xPixelDirektno, yNula + DISK_OFFSET, 'white', state.xVal);
-            }
+                crtajDiskSVrijednosti(xPixelDirektno, yNula + DISK_OFFSET, cssVar('--primary'), '');
+                dopisiYVrijednost(xPixelDirektno, yNula + DISK_OFFSET, 'white', xVal);
+            });
 
-            if (state.yVal != null) {
-                const yPixelDirektno = yAxis.getPixelForValue(state.yVal);
+            yVals.forEach(yVal => {
+                const yPixelDirektno = yAxis.getPixelForValue(yVal);
                 ctx.setLineDash([6, 4]);
                 ctx.beginPath();
                 ctx.moveTo(podrucje.left, yPixelDirektno);
                 ctx.lineTo(podrucje.right, yPixelDirektno);
-                ctx.strokeStyle = cssVar('--primary');
+                ctx.strokeStyle = cssVar('--crvena');
                 ctx.stroke();
                 ctx.setLineDash([]);
-                crtajDiskSVrijednosti(xNula - DISK_OFFSET, yPixelDirektno, cssVar('--primary'), '');
-                dopisiYVrijednost(xNula - DISK_OFFSET, yPixelDirektno, 'white', state.yVal);
+                crtajDiskSVrijednosti(xNula - DISK_OFFSET, yPixelDirektno, cssVar('--crvena'), '');
+                dopisiYVrijednost(xNula - DISK_OFFSET, yPixelDirektno, 'white', yVal);
+            });
+
+            // Dva markera na osi -> delta strelica na osi (kao 'nagib_ili_delta').
+            // Boje prate os: x-markeri i Δt strelica plavi (--primary),
+            // y-markeri i Δy strelica crveni (--crvena). Diskovi strelice
+            // poklapaju se s diskovima markera (isti položaj i boja).
+            if (xVals.length === 2) {
+                const px0 = xAxis.getPixelForValue(xVals[0]);
+                const px1 = xAxis.getPixelForValue(xVals[1]);
+                crtajStrelicu(px0, yNula, px1, yNula, cssVar('--primary'), [
+                    { t: 'Δ', i: false }, { t: 't', i: true }, { t: ` = ${(xVals[1] - xVals[0]).toString().replace('-', '–')} s`, i: false }], { pocetna: xVals[0], krajnja: xVals[1] }
+                );
+            }
+            if (yVals.length === 2) {
+                const vrsta = trenutniZadatak?.vrstaGrafa;
+                const oznakaSlovo = (vrsta === 's/t' || vrsta === 's/t-krivo') ? S : (vrsta === 'a/t' ? 'a' : 'v');
+                const mjernaJedi = (vrsta === 's/t' || vrsta === 's/t-krivo') ? 'm' : (vrsta === 'a/t' ? 'm/s²' : 'm/s');
+                const py0 = yAxis.getPixelForValue(yVals[0]);
+                const py1 = yAxis.getPixelForValue(yVals[1]);
+                crtajStrelicu(xNula, py0, xNula, py1, cssVar('--crvena'), [
+                    { t: 'Δ', i: false }, { t: oznakaSlovo, i: true }, { t: ` = ${(yVals[1] - yVals[0]).toString().replace('-', '–')} ${mjernaJedi}`, i: false }], { pocetna: yVals[0], krajnja: yVals[1] }
+                );
             }
         }
 
@@ -5983,6 +6009,86 @@ function procesirajKlikNaGrafove(e) {
         return;
     }
 
+    // Očitavanje s osi (bivše 'direktno', sada za sva pitanja prije provjere,
+    // osim ciljnog prikaza težine 7 gdje klikovi crtaju odsječak): klik u pojasu
+    // x-osi postavlja/uklanja okomiti marker (plavo), klik u pojasu y-osi
+    // vodoravni (crveno) - boje prate delta strelice. Po osi najviše dva
+    // markera, u redoslijedu klikanja
+    // (treći različiti klik istiskuje najstariji); klik na postojeću vrijednost
+    // uklanja baš taj marker. Polje odgovora prati zadnju kliknutu os: jedna
+    // vrijednost, odnosno delta (drugi − prvi) kad su na osi dva markera - ali
+    // samo kod brojčanih pitanja (kod težine 3 upis je broj faze, kod 0/6/7
+    // brojčanog upisa nema). Pojas osi ima prednost pred 'faza' klikom ispod;
+    // klikovi izvan pojasa i dalje biraju fazu.
+    if (!danOdgovor && e && trenutniZadatak && chartInstance
+        && !(trenutniZadatak.tezina === 7 && prikazujeSeCiljGraf)) {
+        const canvas = document.getElementById('gibanjaChart');
+        if (canvas) {
+            const rect = canvas.getBoundingClientRect();
+            const cx = e.clientX - rect.left;
+            const cy = e.clientY - rect.top;
+            const xOs = chartInstance.scales.x;
+            const yOs = chartInstance.scales.y;
+            const xNulaPx = xOs.getPixelForValue(0);
+            const yNulaPx = yOs.getPixelForValue(0);
+            const odmakOdXosi = cy - yNulaPx;
+            const odmakOdYosi = cx - xNulaPx;
+            const XOSI_OD = -10, XOSI_DO = 25;
+            const YOSI_OD = -25, YOSI_DO = 10;
+            const REF_XOSI = 15, REF_YOSI = -15;
+            const uXosiZoni = odmakOdXosi >= XOSI_OD && odmakOdXosi <= XOSI_DO;
+            const uYosiZoni = odmakOdYosi >= YOSI_OD && odmakOdYosi <= YOSI_DO;
+            let naXosi = false, naYosi = false;
+            if (uXosiZoni && uYosiZoni) {
+                const udaljenostDoRefXosi = Math.abs(odmakOdXosi - REF_XOSI);
+                const udaljenostDoRefYosi = Math.abs(odmakOdYosi - REF_YOSI);
+                if (udaljenostDoRefXosi <= udaljenostDoRefYosi) naXosi = true;
+                else naYosi = true;
+            } else {
+                naXosi = uXosiZoni;
+                naYosi = !naXosi && uYosiZoni;
+            }
+
+            if (naXosi || naYosi) {
+                let stanje = vizualnaPomocState;
+                if (!stanje || stanje.tip !== 'direktno') {
+                    stanje = vizualnaPomocState = { tip: 'direktno', xVals: [], yVals: [], xVal: null, yVal: null };
+                }
+                // Normaliziraj (pomoćni podaci nakon provjere koriste xVal/yVal)
+                if (!Array.isArray(stanje.xVals)) stanje.xVals = stanje.xVal != null ? [stanje.xVal] : [];
+                if (!Array.isArray(stanje.yVals)) stanje.yVals = stanje.yVal != null ? [stanje.yVal] : [];
+                const vals = naXosi ? stanje.xVals : stanje.yVals;
+                const vrijednostIzMarkera = (v) => v.length === 0 ? null : (v.length === 1 ? v[0] : v[1] - v[0]);
+                const prije = vrijednostIzMarkera(vals);
+                let vrijednost;
+                if (naXosi) {
+                    const tVrijednost = Math.round(xOs.getValueForPixel(cx));
+                    vrijednost = Math.max(0, Math.min(trenutniZadatak.faze[2].t1, tVrijednost));
+                } else {
+                    const yVrijednost = Math.round(yOs.getValueForPixel(cy));
+                    vrijednost = Math.min(yOs.max, Math.max(yOs.min ?? yVrijednost, yVrijednost));
+                }
+                const idx = vals.indexOf(vrijednost);
+                const uklonjen = idx >= 0;
+                if (uklonjen) vals.splice(idx, 1);
+                else { vals.push(vrijednost); if (vals.length > 2) vals.shift(); }
+                stanje.xVal = stanje.xVals.length ? stanje.xVals[0] : null;
+                stanje.yVal = stanje.yVals.length ? stanje.yVals[0] : null;
+                const tz = trenutniZadatak.tezina;
+                const brojcano = tz === 1 || tz === 2 || tz === 4
+                    || (tz === 5 && trenutniZadatak.odgovorTip !== 'visestruki-izbor')
+                    || (tz === 3 && trenutniZadatak.vrstaGrafa === 's/t-krivo');
+                if (brojcano) {
+                    const novi = vrijednostIzMarkera(vals);
+                    if (!uklonjen) inputOdgovor.value = String(novi);
+                    else if (parseFloat(inputOdgovor.value) === prije) inputOdgovor.value = (novi == null ? '' : String(novi));
+                }
+                chartInstance.update('none');
+                return;
+            }
+        }
+    }
+
     // Click-to-answer for interakcija === 'faza' (select one of 3 phases)
     if (!danOdgovor && trenutniZadatak?.interakcija === 'faza' && chartInstance && trenutniZadatak) {
         const canvas = document.getElementById('gibanjaChart');
@@ -6011,71 +6117,7 @@ function procesirajKlikNaGrafove(e) {
         }
     }
 
-    // Click-to-read aid for interakcija === 'direktno' (tezina 1: axis reading;
-    // tezina 3 + s/t-krivo: samo x-os, za pitanje "Kada se tijelo zaustavilo?")
-    if (!danOdgovor && e && trenutniZadatak?.interakcija === 'direktno'
-        && chartInstance
-        && (trenutniZadatak.tezina === 1 ||
-            (trenutniZadatak.tezina === 3 && trenutniZadatak.vrstaGrafa === 's/t-krivo'))) {
-        const canvas = document.getElementById('gibanjaChart');
-        if (canvas) {
-            const rect = canvas.getBoundingClientRect();
-            const cx = e.clientX - rect.left;
-            const cy = e.clientY - rect.top;
-            const xOs = chartInstance.scales.x;
-            const yOs = chartInstance.scales.y;
-            const xNulaPx = xOs.getPixelForValue(0);
-            const yNulaPx = yOs.getPixelForValue(0);
-            const odmakOdXosi = cy - yNulaPx;
-            const odmakOdYosi = cx - xNulaPx;
-            const XOSI_OD = -10, XOSI_DO = 25;
-            const YOSI_OD = -25, YOSI_DO = 10;
-            const REF_XOSI = 15, REF_YOSI = -15;
-            const uXosiZoni = odmakOdXosi >= XOSI_OD && odmakOdXosi <= XOSI_DO;
-            const uYosiZoni = odmakOdYosi >= YOSI_OD && odmakOdYosi <= YOSI_DO;
-            let naXosi = false, naYosi = false;
-            if (uXosiZoni && uYosiZoni) {
-                const udaljenostDoRefXosi = Math.abs(odmakOdXosi - REF_XOSI);
-                const udaljenostDoRefYosi = Math.abs(odmakOdYosi - REF_YOSI);
-                if (udaljenostDoRefXosi <= udaljenostDoRefYosi) naXosi = true;
-                else naYosi = true;
-            } else {
-                naXosi = uXosiZoni;
-                naYosi = !naXosi && uYosiZoni;
-            }
 
-            if (naXosi || (naYosi && trenutniZadatak.tezina === 1)) {
-                let stanje = vizualnaPomocState;
-                if (!stanje || stanje.tip !== 'direktno') {
-                    stanje = vizualnaPomocState = { tip: 'direktno', xVal: null, yVal: null };
-                }
-                if (naXosi) {
-                    const tVrijednost = Math.round(xOs.getValueForPixel(cx));
-                    const tClamp = Math.max(0, Math.min(trenutniZadatak.faze[2].t1, tVrijednost));
-                    if (stanje.xVal === tClamp) {
-                        stanje.xVal = null;
-                        if (parseFloat(inputOdgovor.value) === tClamp) inputOdgovor.value = '';
-                    } else {
-                        stanje.xVal = tClamp;
-                        inputOdgovor.value = String(tClamp);
-                    }
-                } else {
-                    const yVrijednost = Math.round(yOs.getValueForPixel(cy));
-                    const yClamp = Math.min(yOs.max, Math.max(yOs.min ?? yVrijednost, yVrijednost));
-                    if (stanje.yVal === yClamp) {
-                        stanje.yVal = null;
-                        if (parseFloat(inputOdgovor.value) === yClamp) inputOdgovor.value = '';
-                    } else {
-                        stanje.yVal = yClamp;
-                        inputOdgovor.value = String(yClamp);
-                    }
-                }
-                chartInstance.update('none');
-                return;
-            }
-        }
-    }
-    
     if(danOdgovor) { 
         if(prikazaniDodatniGrafovi) { 
             prikazaniDodatniGrafovi = 0;
