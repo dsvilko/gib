@@ -13,6 +13,11 @@ python3 -m http.server 8000
 # then http://localhost:8000
 ```
 
+> **For agents:** do not start your own HTTP server — the user normally already
+> has one running at `http://localhost:8000`; use that. Chrome (via the
+> devtools tools) should normally be available for testing — reload
+> (`ignoreCache`) to pick up changes instead of launching anything new.
+
 Chart.js is loaded from CDN (cdn.jsdelivr.net).
 
 ## Key files

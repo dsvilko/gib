@@ -410,6 +410,39 @@
             touch-action: manipulation;
         }
 
+        /* Zamjenski spinner (▲/▼): naslagani gumbi desno od polja za unos.
+           touch-action:none + onemogućen callout sprječavaju prekid pointera
+           i kontekstni izbornik pri držanju (hold-repeat). */
+        .stepper {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            width: 22px;
+            align-self: stretch;
+        }
+
+        .stepper button {
+            flex: 1 1 0;
+            padding: 0;
+            margin: 0;
+            line-height: 1;
+            font-size: 10px;
+            background: var(--card-bg);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            cursor: pointer;
+        }
+
+        .stepper button:disabled {
+            opacity: 0.5;
+            cursor: default;
+        }
+
         .feedback-container {
             display: flex;
             gap: 6px;
@@ -1343,7 +1376,11 @@
         <div class="interaction-box">
             <div id="unosBrojaBox" style="display: flex; align-items: center; gap: 8px;">
                 <button type="button" id="btnMinus" class="minus-toggle" title="Promijeni predznak (±)" aria-label="Promijeni predznak">&plusmn;</button>
-                <input type="number" id="inputOdgovor" step="any" placeholder="Broj" style="width: 80px;">
+                <input type="text" inputmode="decimal" id="inputOdgovor" placeholder="Broj" style="width: 64px;">
+                <div class="stepper">
+                    <button type="button" id="btnGore" title="Povećaj (+1)" aria-label="Povećaj vrijednost">&#9650;</button>
+                    <button type="button" id="btnDolje" title="Smanji (−1)" aria-label="Smanji vrijednost">&#9660;</button>
+                </div>
                 <span id="mjernaJedinica" style="font-weight: 700; color: var(--text-secondary); font-size: 1.1rem; min-width: 30px;"></span>
             </div>
 
@@ -1564,16 +1601,94 @@
     btnDalje.addEventListener('click', () => btnGeneriraj.click());
     btnDarkMode.addEventListener('click', toggleDarkMode);
 
+    // Parsira korisnikov unos broja neovisno o lokalnoj tipkovnici:
+    // prihvaća decimalni zarez i točku te različite znakove minus (U+2212 itd.).
+    function parsirajBroj(tekst) {
+        if (tekst == null) return NaN;
+        const normaliziran = String(tekst).trim()
+            .replace(/[\u2212\u2010-\u2015\uFE58\uFE63\uFF0D]/g, '-')
+            .replace(/\s/g, '')
+            .replace(',', '.');
+        if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(normaliziran)) return NaN;
+        return Number(normaliziran);
+    }
+
+    // Nova vrijednost polja za spinner-korak (±1): prazno polje -> +1/-1,
+    // neispravan tekst -> null (pozivatelj ne mijenja polje).
+    function novaVrijednostKoraka(tekst, delta) {
+        const v = parsirajBroj(tekst);
+        if (Number.isNaN(v)) return (tekst == null || String(tekst).trim() === '') ? String(delta > 0 ? 1 : -1) : null;
+        return String(Math.round((v + delta) * 1e10) / 1e10);
+    }
+
     const btnMinus = document.getElementById('btnMinus');
     btnMinus.addEventListener('click', () => {
         if (inputOdgovor.disabled) return;
-        const v = parseFloat(inputOdgovor.value);
+        const v = parsirajBroj(inputOdgovor.value);
         if (isNaN(v)) {
             inputOdgovor.focus();
             return;
         }
         inputOdgovor.value = String(-v);
         inputOdgovor.focus();
+    });
+
+    // Zamjenski spinneri ▲/▼: korak ±1, držanje ponavlja (kao izvorni type=number spinner).
+    const btnGore = document.getElementById('btnGore');
+    const btnDolje = document.getElementById('btnDolje');
+    let korakTimeout = null;
+    let korakInterval = null;
+
+    function zaustaviKorakPonavljanje() {
+        if (korakTimeout !== null) { clearTimeout(korakTimeout); korakTimeout = null; }
+        if (korakInterval !== null) { clearInterval(korakInterval); korakInterval = null; }
+    }
+
+    function postaviKorakgumbeOmoguceno(omoguceno) {
+        if (btnGore) btnGore.disabled = !omoguceno;
+        if (btnDolje) btnDolje.disabled = !omoguceno;
+        if (!omoguceno) zaustaviKorakPonavljanje();
+    }
+
+    function primijeniKorak(delta) {
+        if (inputOdgovor.disabled) return;
+        const nova = novaVrijednostKoraka(inputOdgovor.value, delta);
+        if (nova === null) { inputOdgovor.focus(); return; }
+        inputOdgovor.value = nova;
+        inputOdgovor.focus();
+    }
+
+    function veziKorakGumb(gumb, delta) {
+        let potisniKlik = false;
+        gumb.addEventListener('pointerdown', (e) => {
+            if (inputOdgovor.disabled) return;
+            e.preventDefault(); // zadrži fokus u polju (mobilna tipkovnica ostaje otvorena)
+            try { gumb.setPointerCapture(e.pointerId); } catch (err) {}
+            potisniKlik = true;
+            primijeniKorak(delta);
+            zaustaviKorakPonavljanje();
+            korakTimeout = setTimeout(() => {
+                korakInterval = setInterval(() => primijeniKorak(delta), 80);
+            }, 400);
+        });
+        const kraj = () => zaustaviKorakPonavljanje();
+        gumb.addEventListener('pointerup', kraj);
+        gumb.addEventListener('pointercancel', kraj);
+        gumb.addEventListener('lostpointercapture', kraj);
+        gumb.addEventListener('contextmenu', (e) => e.preventDefault());
+        gumb.addEventListener('click', () => {
+            if (potisniKlik) { potisniKlik = false; return; } // tap mišem/prstom već je odradio korak
+            primijeniKorak(delta); // tipkovnička aktivacija (Enter/Space)
+        });
+    }
+    veziKorakGumb(btnGore, 1);
+    veziKorakGumb(btnDolje, -1);
+
+    // Strelice gore/dolje u polju mijenjaju vrijednost za ±1 (kao izvorni spinner).
+    inputOdgovor.addEventListener('keydown', (e) => {
+        if (inputOdgovor.disabled) return;
+        if (e.key === 'ArrowUp') { e.preventDefault(); primijeniKorak(1); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); primijeniKorak(-1); }
     });
 
     const btnPauzaSimulacija = document.getElementById('btnPauzaSimulacija');
@@ -1829,6 +1944,7 @@ function generirajZadatak() {
     chartContainer.classList.remove('crtanje-aktivno');
     inputOdgovor.value = "";
     inputOdgovor.disabled = false;
+    postaviKorakgumbeOmoguceno(true);
     danOdgovor = 0;
     tocnaFaza = -1;
     odabranaFaza = -1;
@@ -3969,6 +4085,7 @@ function provjeriOdgovor() {
     //btnOstaliGrafovi.style.display = 'block';
 
     danOdgovor = 1;
+    postaviKorakgumbeOmoguceno(false);
 
     if (trenutniZadatak?.interakcija === 'direktno' || vizualnaPomocState?.tip === 'direktno') {
         vizualnaPomocState = null;
@@ -4070,7 +4187,7 @@ function provjeriOdgovor() {
         if (chartInstance) chartInstance.update('none');
     } else {
         // Standardna provjera za matematički unos (zadatci 1-5,7)
-        const unos = parseFloat(inputOdgovor.value);
+        const unos = parsirajBroj(inputOdgovor.value);
 
         inputOdgovor.disabled = true;
         isCorrect = !isNaN(unos) && (Math.abs(unos - trenutniZadatak.tocanOdgovor) < 0.01);
@@ -6335,7 +6452,7 @@ function procesirajKlikNaGrafove(e) {
                 if (brojcano) {
                     const novi = vrijednostIzMarkera(vals);
                     if (!uklonjen) inputOdgovor.value = String(novi);
-                    else if (parseFloat(inputOdgovor.value) === prije) inputOdgovor.value = (novi == null ? '' : String(novi));
+                    else if (parsirajBroj(inputOdgovor.value) === prije) inputOdgovor.value = (novi == null ? '' : String(novi));
                 }
                 chartInstance.update('none');
                 return;
