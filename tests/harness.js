@@ -230,6 +230,8 @@ function createHarness({ seed = 1, quiet = true, indexPath = process.env.GIB_IND
         usporediPotpise,
         izracunajPotpiseZaGraf,
         oblikujPitanjeIZadatak,
+        parsirajBroj,
+        novaVrijednostKoraka,
         getYAtT,
         izracunajTockeZaGraf,
         ciljniSegmentZaFazu,
